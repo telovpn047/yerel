@@ -10,3 +10,7 @@ android/build-termux/
 android/local.properties
 nm/
 *.zip
+kalem/.gradle/
+kalem/build/
+kalem/app/build/
+kalem/local.properties

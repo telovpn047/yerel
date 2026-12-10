@@ -1,0 +1,60 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.kalem.kaydir'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.kalem.kaydir'
+        minSdk 26
+        targetSdk 34
+        versionCode 3
+        versionName '1.1'
+    }
+
+    flavorDimensions 'mod'
+    productFlavors {
+        // Play Protect'e takılmaz: erişilebilirlik yok, hareket Shizuku ile (ek uygulama ister)
+        shizuku {
+            dimension 'mod'
+            applicationIdSuffix '.shizuku'
+        }
+        // Ana sürüm: erişilebilirlik servisi (ses tuşları da çalışır)
+        erisim {
+            dimension 'mod'
+        }
+    }
+
+    signingConfigs {
+        release {
+            storeFile file('kalem.jks')
+            storePassword 'yerel123'
+            keyAlias 'yerel'
+            keyPassword 'yerel123'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    shizukuImplementation 'dev.rikka.shizuku:api:13.1.5'
+    shizukuImplementation 'dev.rikka.shizuku:provider:13.1.5'
+}
