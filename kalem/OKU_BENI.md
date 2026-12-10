@@ -12,7 +12,7 @@ Galaxy S24 Ultra'nın S Pen'i ile TikTok, Instagram Reels, YouTube Shorts gibi u
 - İnternet izni yok, ekran içeriğini okumaz, hiçbir veri toplamaz.
 
 ## İki sürüm
-| | `KalemKaydir.apk` (önerilen) | `KalemKaydir-erisim.apk` |
+| | `KalemKaydir-shizuku.apk` | `KalemKaydir.apk` (ana sürüm) |
 |---|---|---|
 | Kaydırma yöntemi | Shizuku (ADB yetkisi) | Erişilebilirlik servisi |
 | Play Protect | Engellemez | Engelleyebilir |
@@ -20,13 +20,19 @@ Galaxy S24 Ultra'nın S Pen'i ile TikTok, Instagram Reels, YouTube Shorts gibi u
 | Ses tuşlarıyla kaydırma | Yok | Var |
 | Yeniden başlatınca | Shizuku'yu bir kez başlat | Bir şey gerekmez |
 
+## Kurulum (ana sürüm)
+1. Play Store → profil → Play Protect → ⚙️ → "Uygulamaları Play Protect ile tara"yı geçici kapat.
+2. `KalemKaydir.apk`'yı kur, taramayı tekrar aç.
+3. Ayarlar → Uygulamalar → Kalem Kaydır → ⋮ → **Kısıtlı ayarlara izin ver**.
+4. Ayarlar → Erişilebilirlik → Yüklü uygulamalar → Kalem Kaydır → aç.
+
 ## Kurulum (Shizuku sürümü)
 1. Play Store'dan **Shizuku**'yu yükle.
 2. Shizuku'yu aç → **Kablosuz hata ayıklama ile başlat** (Wi-Fi açık olmalı):
    - Ayarlar → Telefon hakkında → Yazılım bilgileri → **Yapım numarası**'na 7 kez dokun (Geliştirici seçenekleri açılır).
    - Shizuku'da **Eşleştirme**'ye bas, sonra Geliştirici seçenekleri → **Kablosuz hata ayıklama** → **Eşleştirme koduyla cihaz eşleştir**. Çıkan kodu Shizuku bildirimine yaz.
    - Shizuku'ya dön → **Başlat**.
-3. `KalemKaydir.apk`'yı kur ve aç. Kurulum kartındaki adımları sırayla yap:
+3. `KalemKaydir-shizuku.apk`'yı kur ve aç. Kurulum kartındaki adımları sırayla yap:
    Shizuku izni → diğer uygulamaların üzerinde gösterme → (isteğe bağlı) kullanım erişimi.
 4. TikTok'u aç, panel görünür.
 

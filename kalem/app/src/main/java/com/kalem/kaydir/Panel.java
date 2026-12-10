@@ -2,7 +2,11 @@ package com.kalem.kaydir;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.view.ContextThemeWrapper;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
@@ -17,7 +21,6 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.LinearLayout;
-import android.widget.TextView;
 
 /**
  * Ekranda yüzen ▲ ♥ ▼ paneli. Hareketin nasıl yapılacağını bilmez; {@link Eylem}'e bırakır.
@@ -40,13 +43,14 @@ final class Panel {
     private WindowManager.LayoutParams lp;
     private boolean ekli, istenen;
     private final View[] dugmeler = new View[3];
-    private TextView tutamak;
+    private Ikon tutamak;
 
     private Runnable bekleyen;
     private View atesEden; // tetiklendi; kalem çıkana kadar tekrar etme
 
     Panel(Context c, int pencereTipi, Eylem eylem) {
-        this.c = c;
+        // Koyu temalı bağlam: Samsung'un koyu mod renk çevirmesi paneli bozmasın
+        this.c = new ContextThemeWrapper(c, android.R.style.Theme_DeviceDefault);
         this.wm = (WindowManager) c.getSystemService(Context.WINDOW_SERVICE);
         this.pencereTipi = pencereTipi;
         this.sp = Prefs.get(c);
@@ -84,17 +88,15 @@ final class Panel {
         bg.setStroke(dp(1), 0x40FFFFFF);
         panel.setBackground(bg);
         panel.setAlpha(Prefs.i(sp, Prefs.ALPHA) / 100f);
+        if (Build.VERSION.SDK_INT >= 29) panel.setForceDarkAllowed(false);
 
-        tutamak = new TextView(c);
-        tutamak.setTextColor(0xB3FFFFFF);
-        tutamak.setTextSize(TypedValue.COMPLEX_UNIT_PX, dp(11 * s));
-        tutamak.setGravity(Gravity.CENTER);
+        tutamak = new Ikon(c, Ikon.TUTAMAK);
         tutamak.setOnTouchListener(new Surukle());
         panel.addView(tutamak, new LinearLayout.LayoutParams(boy, dp(22 * s)));
 
-        dugmeler[0] = dugme("▲", ONCEKI, boy, s);
-        dugmeler[1] = Prefs.b(sp, Prefs.LIKE) ? dugme("♥", BEGEN, boy, s) : null;
-        dugmeler[2] = dugme("▼", SONRAKI, boy, s);
+        dugmeler[0] = dugme(ONCEKI, boy, s);
+        dugmeler[1] = Prefs.b(sp, Prefs.LIKE) ? dugme(BEGEN, boy, s) : null;
+        dugmeler[2] = dugme(SONRAKI, boy, s);
         for (View v : dugmeler) if (v != null) panel.addView(v);
 
         lp = new WindowManager.LayoutParams(
@@ -108,8 +110,9 @@ final class Panel {
         lp.gravity = Gravity.TOP | Gravity.START;
         Rect e = ekran(c);
         int x = Prefs.i(sp, Prefs.X), y = Prefs.i(sp, Prefs.Y);
-        int genislik = boy + dp(8 * s);
-        lp.x = x < 0 ? e.width() - genislik - dp(6) : Math.min(x, e.width() - genislik);
+        panel.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        int genislik = Math.max(boy + dp(8 * s), panel.getMeasuredWidth());
+        lp.x = Math.max(0, x < 0 ? e.width() - genislik - dp(4) : Math.min(x, e.width() - genislik));
         lp.y = y < 0 ? Math.round(e.height() * 0.38f) : Math.min(y, e.height() - dp(60));
 
         daralt(sp.getBoolean(Prefs.COLLAPSED, false));
@@ -148,12 +151,8 @@ final class Panel {
         h.postDelayed(() -> renk(v, v == atesEden ? 0x805B4BFF : 0x26FFFFFF), 180);
     }
 
-    private TextView dugme(String yazi, int islem, int boy, float s) {
-        TextView t = new TextView(c);
-        t.setText(yazi);
-        t.setTextColor(Color.WHITE);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, dp(22 * s));
-        t.setGravity(Gravity.CENTER);
+    private View dugme(int islem, int boy, float s) {
+        Ikon t = new Ikon(c, islem);
         t.setHapticFeedbackEnabled(true);
         GradientDrawable g = new GradientDrawable();
         g.setShape(GradientDrawable.OVAL);
@@ -206,7 +205,7 @@ final class Panel {
 
     private void daralt(boolean dar) {
         for (View v : dugmeler) if (v != null) v.setVisibility(dar ? View.GONE : View.VISIBLE);
-        if (tutamak != null) tutamak.setText(dar ? "▴▾" : "• • •");
+        if (tutamak != null) tutamak.tur(dar ? Ikon.DAR : Ikon.TUTAMAK);
     }
 
     /** Tutamaktan sürükle: taşı. Uzun bas: küçült / büyüt. Küçükken dokun: büyüt. */
@@ -256,6 +255,62 @@ final class Panel {
                     return true;
             }
             return false;
+        }
+    }
+
+    /** Yazı tipine/emojiye bağlı kalmadan kendi çizdiği simge. */
+    static final class Ikon extends View {
+        static final int TUTAMAK = 10, DAR = 11;
+        private int tur;
+        private final Paint boya = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path yol = new Path();
+
+        Ikon(Context c, int tur) {
+            super(c);
+            this.tur = tur;
+            boya.setColor(Color.WHITE);
+            if (Build.VERSION.SDK_INT >= 29) setForceDarkAllowed(false);
+        }
+
+        void tur(int t) { tur = t; invalidate(); }
+
+        @Override
+        protected void onDraw(Canvas cv) {
+            float w = getWidth(), h = getHeight(), cx = w / 2f, cy = h / 2f;
+            float r = Math.min(w, h) * 0.24f;
+            yol.reset();
+            switch (tur) {
+                case ONCEKI:
+                    yol.moveTo(cx, cy - r); yol.lineTo(cx + r * 1.1f, cy + r * 0.7f); yol.lineTo(cx - r * 1.1f, cy + r * 0.7f);
+                    yol.close(); break;
+                case SONRAKI:
+                    yol.moveTo(cx, cy + r); yol.lineTo(cx + r * 1.1f, cy - r * 0.7f); yol.lineTo(cx - r * 1.1f, cy - r * 0.7f);
+                    yol.close(); break;
+                case BEGEN: {
+                    float k = r * 1.05f;
+                    yol.moveTo(cx, cy + k);
+                    yol.cubicTo(cx - k * 2f, cy - k * 0.1f, cx - k * 0.9f, cy - k * 1.5f, cx, cy - k * 0.5f);
+                    yol.cubicTo(cx + k * 0.9f, cy - k * 1.5f, cx + k * 2f, cy - k * 0.1f, cx, cy + k);
+                    yol.close();
+                    boya.setColor(0xFFFF4D6D);
+                    break;
+                }
+                case TUTAMAK: {
+                    float d = h * 0.11f;
+                    boya.setColor(0xB3FFFFFF);
+                    for (int i = -1; i <= 1; i++) cv.drawCircle(cx + i * d * 3.2f, cy, d, boya);
+                    return;
+                }
+                case DAR: {
+                    float a = h * 0.22f;
+                    boya.setColor(0xFFFFFFFF);
+                    yol.moveTo(cx - a * 2.2f, cy + a * 0.6f); yol.lineTo(cx - a * 1.2f, cy - a * 0.8f); yol.lineTo(cx - a * 0.2f, cy + a * 0.6f); yol.close();
+                    yol.moveTo(cx + a * 0.2f, cy - a * 0.6f); yol.lineTo(cx + a * 1.2f, cy + a * 0.8f); yol.lineTo(cx + a * 2.2f, cy - a * 0.6f); yol.close();
+                    break;
+                }
+            }
+            if (tur != BEGEN && tur != TUTAMAK) boya.setColor(Color.WHITE);
+            cv.drawPath(yol, boya);
         }
     }
 
