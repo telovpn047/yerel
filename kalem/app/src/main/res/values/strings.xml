@@ -2,5 +2,4 @@
 <resources>
     <string name="app_name">Kalem Kaydır</string>
     <string name="tile">Kalem paneli</string>
-    <string name="servis_aciklama">Ekranda küçük bir panel gösterir. S Pen ile ▲/▼ düğmelerine dokunduğunda ya da kalemi üzerlerine yaklaştırdığında TikTok, Reels, Shorts gibi uygulamalarda videoyu kaydırır. Bunun için kaydırma hareketi yapar; ekran içeriğini okumaz, hiçbir veri toplamaz.</string>
 </resources>

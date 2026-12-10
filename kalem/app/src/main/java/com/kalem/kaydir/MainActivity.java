@@ -2,17 +2,12 @@ package com.kalem.kaydir;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.ComponentName;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
-import android.net.Uri;
 import android.os.Bundle;
-import android.provider.Settings;
-import android.text.TextUtils;
 import android.util.TypedValue;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -34,9 +29,9 @@ public class MainActivity extends Activity {
 
     private SharedPreferences sp;
     private LinearLayout kok;
-    private TextView durum;
-    private Button servisDugme, uygulamaDugme;
+    private Button uygulamaDugme;
     private LinearLayout durumKart;
+    private Runnable yenile;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -57,30 +52,14 @@ public class MainActivity extends Activity {
         alt.setAlpha(0.7f);
         kok.addView(alt);
 
-        // --- servis durumu
+        // --- kurulum / durum (sürüme göre)
         durumKart = new LinearLayout(this);
         durumKart.setOrientation(LinearLayout.VERTICAL);
         durumKart.setPadding(dp(16), dp(14), dp(16), dp(14));
         LinearLayout.LayoutParams kp = new LinearLayout.LayoutParams(-1, -2);
         kp.topMargin = dp(20);
         kok.addView(durumKart, kp);
-        durum = metin("", 16);
-        durum.setTypeface(Typeface.DEFAULT_BOLD);
-        durumKart.addView(durum);
-        servisDugme = new Button(this);
-        servisDugme.setText("Erişilebilirlik ayarlarını aç");
-        servisDugme.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
-        durumKart.addView(servisDugme);
-        TextView ipucu = metin("Ayarlar'da \"Yüklü uygulamalar → Kalem Kaydır\" yolunu izleyip aç.\n"
-                + "\"Kısıtlanmış ayar\" uyarısı çıkarsa: aşağıdaki düğme → sağ üstteki ⋮ → "
-                + "\"Kısıtlanmış ayarlara izin ver\", sonra tekrar dene.", 13);
-        ipucu.setAlpha(0.75f);
-        durumKart.addView(ipucu);
-        Button bilgi = new Button(this);
-        bilgi.setText("Uygulama bilgisi");
-        bilgi.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                Uri.parse("package:" + getPackageName()))));
-        durumKart.addView(bilgi);
+        yenile = Mod.kartKur(this, durumKart);
 
         // --- panel
         bolum("Panel");
@@ -98,10 +77,10 @@ public class MainActivity extends Activity {
         bolum("Kaydırma");
         kaydirici(Prefs.SPEED, "Kaydırma süresi (kısa = hızlı)", 100, 500, 10, " ms");
         kaydirici(Prefs.DISTANCE, "Kaydırma mesafesi", 25, 70, 5, "%");
-        anahtar(Prefs.VOLUME, "Ses tuşlarıyla kaydır",
+        if (Mod.TUSLAR) anahtar(Prefs.VOLUME, "Ses tuşlarıyla kaydır",
                 "Ses kısma = sonraki video, ses açma = önceki. Sadece seçili uygulamalarda; "
                         + "diğer yerlerde ses tuşları normal çalışır.");
-        anahtar(Prefs.KEYS, "Medya / sayfa tuşlarıyla kaydır",
+        if (Mod.TUSLAR) anahtar(Prefs.KEYS, "Medya / sayfa tuşlarıyla kaydır",
                 "Bluetooth kumanda, klavye veya S Pen Air Actions'ın gönderdiği "
                         + "Sonraki/Önceki, Page Up/Down ve ok tuşları.");
 
@@ -124,9 +103,12 @@ public class MainActivity extends Activity {
                         + "• Paneli taşımak için üstteki • • • kısmından sürükle.\n"
                         + "• • • • kısmına uzun basınca panel küçülür; küçükken dokununca açılır.\n"
                         + "• TikTok'u aç: panel kendiliğinden belirir, uygulamadan çıkınca kaybolur.\n"
-                        + "• S Pen Air Actions: Ayarlar → Gelişmiş özellikler → S Pen → Air Actions. "
+                        + (Mod.TUSLAR
+                        ? "• S Pen Air Actions: Ayarlar → Gelişmiş özellikler → S Pen → Air Actions. "
                         + "Medya için \"Sonraki / Önceki\" hareketleri tanımlıysa ve yukarıdaki "
-                        + "medya tuşu seçeneği açıksa uzaktan da kaydırabilirsin (telefon modeline göre değişir).", 14);
+                        + "medya tuşu seçeneği açıksa uzaktan da kaydırabilirsin (telefon modeline göre değişir)."
+                        : "• Telefon yeniden başlayınca Shizuku'yu bir kez yeniden başlatman gerekir "
+                        + "(Shizuku → Başlat)."), 14);
         yardim.setLineSpacing(dp(3), 1f);
         kok.addView(yardim);
     }
@@ -134,28 +116,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        boolean acik = servisAcik();
-        durum.setText(acik ? "✓ Servis açık" : "✗ Servis kapalı — kaydırma için aç");
-        GradientDrawable g = new GradientDrawable();
-        g.setCornerRadius(dp(18));
-        g.setColor(acik ? 0x332E7D32 : 0x33C62828);
-        durumKart.setBackground(g);
-        servisDugme.setText(acik ? "Erişilebilirlik ayarları" : "Erişilebilirlik ayarlarını aç");
+        yenile.run();
         uygulamaYazisi();
-    }
-
-    private boolean servisAcik() {
-        if (KaydirService.calisiyor()) return true;
-        String s = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-        if (s == null) return false;
-        ComponentName ben = new ComponentName(this, KaydirService.class);
-        TextUtils.SimpleStringSplitter bol = new TextUtils.SimpleStringSplitter(':');
-        bol.setString(s);
-        for (String p : bol) {
-            ComponentName c = ComponentName.unflattenFromString(p);
-            if (ben.equals(c)) return true;
-        }
-        return false;
     }
 
     // ------------------------------------------------------------ uygulama seçici
@@ -217,15 +179,22 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------ arayüz yardımcıları
 
-    private int dp(float v) {
+    int dp(float v) {
         return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
     }
 
-    private TextView metin(String s, int boyut) {
+    TextView metin(String s, int boyut) {
         TextView t = new TextView(this);
         t.setText(s);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, boyut);
         return t;
+    }
+
+    Button dugme(String yazi, Runnable r) {
+        Button b = new Button(this);
+        b.setText(yazi);
+        b.setOnClickListener(v -> r.run());
+        return b;
     }
 
     private void bolum(String ad) {
@@ -247,7 +216,7 @@ public class MainActivity extends Activity {
         s.setText(ad);
         s.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         s.setChecked(Prefs.b(sp, k));
-        s.setOnCheckedChangeListener((v, c) -> sp.edit().putBoolean(k, c).apply());
+        s.setOnCheckedChangeListener((v, c) -> { sp.edit().putBoolean(k, c).apply(); Mod.panelDegisti(this); });
         satir.addView(s);
         if (aciklama != null) {
             TextView a = metin(aciklama, 13);

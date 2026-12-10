@@ -10,7 +10,8 @@ public class PanelTile extends TileService {
 
     @Override public void onClick() {
         SharedPreferences sp = Prefs.get(this);
-        sp.edit().putBoolean(Prefs.PANEL, !Prefs.b(sp, Prefs.PANEL)).apply();
+        sp.edit().putBoolean(Prefs.PANEL, !Prefs.b(sp, Prefs.PANEL)).commit();
+        Mod.panelDegisti(this);
         guncelle();
     }
 

@@ -28,15 +28,18 @@ jobs:
 
       - name: APK derle
         working-directory: kalem
-        run: gradle assembleRelease --no-daemon --stacktrace
+        run: gradle assembleShizukuRelease assembleErisimRelease --no-daemon --stacktrace
 
       - name: APK'yı adlandır
-        run: cp kalem/app/build/outputs/apk/release/app-release.apk KalemKaydir.apk && ls -la KalemKaydir.apk
+        run: |
+          cp kalem/app/build/outputs/apk/shizuku/release/app-shizuku-release.apk KalemKaydir.apk
+          cp kalem/app/build/outputs/apk/erisim/release/app-erisim-release.apk KalemKaydir-erisim.apk
+          ls -la KalemKaydir*.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: KalemKaydir-apk
-          path: KalemKaydir.apk
+          path: KalemKaydir*.apk
 
       - name: Release
         uses: softprops/action-gh-release@v2
@@ -44,5 +47,7 @@ jobs:
           tag_name: kalem-${{ github.run_number }}
           name: Kalem Kaydır ${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          files: KalemKaydir.apk
+          files: |
+            KalemKaydir.apk
+            KalemKaydir-erisim.apk
           make_latest: false
